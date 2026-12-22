@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.7'}
@@ -13,7 +13,7 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/kamar/remote
           mkdir -p app/src/main/res/drawable-nodpi
-cp icon_remote.png app/src/main/res/drawable-nodpi/
+          cp icon_remote.png app/src/main/res/drawable-nodpi/
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
