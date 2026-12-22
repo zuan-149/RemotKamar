@@ -1,38 +1,86 @@
 name: Build APK
 on: [push, workflow_dispatch]
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
-        with: {distribution: temurin, java-version: '17'}
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '8.7'}
-      - name: Tulis kode
+        with:
+          gradle-version: '8.7'
+      - name: Tulis kode & ikon
         run: |
-          mkdir -p app/src/main/java/com/kamar/remote
+          mkdir -p app/src/main/java/com/remote/zuan
           mkdir -p app/src/main/res/drawable-nodpi
-          cp icon_remote.png app/src/main/res/drawable-nodpi/
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          if [ -f icon_remote.png ]; then
+            cp icon_remote.png app/src/main/res/drawable-nodpi/icon_remote.png
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              cp icon_remote.png "app/src/main/res/mipmap-${d}/icon_remote.png"
+            done
+
+            cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+            <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/black"/>
+              <foreground android:drawable="@mipmap/icon_remote"/>
+            </adaptive-icon>
+            EOF
+
+            cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
+            <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/black"/>
+              <foreground android:drawable="@mipmap/icon_remote"/>
+            </adaptive-icon>
+            EOF
+
+            ICON_ATTR='android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"'
+          else
+            ICON_ATTR=''
+          fi
+
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = 'RemoteKamar'
+          rootProject.name = 'IRemote'
           include ':app'
           EOF
+
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' version '8.5.2' }
           android {
-              namespace 'com.kamar.remote'
+              namespace 'com.remote.zuan'
               compileSdk 34
-              defaultConfig { applicationId 'com.kamar.remote'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
-              compileOptions { encoding 'UTF-8' }
+              defaultConfig {
+                  applicationId 'com.remote.zuan'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          tasks.withType(JavaCompile).configureEach {
+              options.encoding = 'UTF-8'
           }
           EOF
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
+
+          cat > app/src/main/AndroidManifest.xml <<EOF
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.TRANSMIT_IR"/>
-            <application android:icon="@drawable/icon_remote" android:label="Remote Kamar" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application
+              ${ICON_ATTR}
+              android:label="IRemote"
+              android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
@@ -42,12 +90,14 @@ jobs:
             </application>
           </manifest>
           EOF
-          cat > app/src/main/java/com/kamar/remote/MainActivity.java <<'EOF'
-          package com.kamar.remote;
+
+          cat > app/src/main/java/com/remote/zuan/MainActivity.java <<'EOF'
+          package com.remote.zuan;
 
           import android.app.Activity;
           import android.hardware.ConsumerIrManager;
           import android.os.Bundle;
+          import android.view.Gravity;
           import android.view.HapticFeedbackConstants;
           import android.widget.*;
 
@@ -62,13 +112,15 @@ jobs:
                   super.onCreate(b);
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
-                  root.setPadding(32, 96, 32, 32);
+                  root.setPadding(32, 96, 32, 48);
+
                   for (String[] g : GRUP) {
                       TextView t = new TextView(this);
                       t.setText(g[0]);
                       t.setTextSize(20);
                       t.setPadding(8, 32, 8, 8);
                       root.addView(t);
+
                       for (int i = 1; i < g.length; i++) {
                           final String[] p = g[i].split("=");
                           Button btn = new Button(this);
@@ -81,6 +133,15 @@ jobs:
                           root.addView(btn);
                       }
                   }
+
+                  TextView credit = new TextView(this);
+                  credit.setText("Authored by zuan-149 on github.com");
+                  credit.setTextSize(12);
+                  credit.setGravity(Gravity.CENTER);
+                  credit.setAlpha(0.7f);
+                  credit.setPadding(8, 48, 8, 16);
+                  root.addView(credit);
+
                   ScrollView s = new ScrollView(this);
                   s.addView(root);
                   setContentView(s);
@@ -106,4 +167,6 @@ jobs:
           EOF
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
-        with: {name: RemoteKamar, path: app/build/outputs/apk/debug/app-debug.apk}
+        with:
+          name: IRemote
+          path: app/build/outputs/apk/debug/app-debug.apk
