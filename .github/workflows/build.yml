@@ -1,0 +1,106 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Tulis kode
+        run: |
+          mkdir -p app/src/main/java/com/kamar/remote
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'RemoteKamar'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.kamar.remote'
+              compileSdk 34
+              defaultConfig { applicationId 'com.kamar.remote'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+              compileOptions { encoding 'UTF-8' }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.TRANSMIT_IR"/>
+            <application android:label="Remote Kamar" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/kamar/remote/MainActivity.java <<'EOF'
+          package com.kamar.remote;
+
+          import android.app.Activity;
+          import android.hardware.ConsumerIrManager;
+          import android.os.Bundle;
+          import android.view.HapticFeedbackConstants;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              static final String[][] GRUP = {
+                  {"Kipas", "Kipas ON/OFF=00FF18E7", "Kipas +=20DF10EF", "Kipas ++=00FF38C7", "Kipas +×=00FF5AA5"},
+                  {"Lampu", "Lampu ON/OFF=00FF629D", "Lampu tidur=00FFE21D", "Lampu (MODE)=00FF02FD", "Lampu -=00FFE01F", "Lampu +=00FF906F"},
+                  {"Lainnya", "Temp=00FF6897", "Device OFF=00FFA25D"}
+              };
+
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(32, 96, 32, 32);
+                  for (String[] g : GRUP) {
+                      TextView t = new TextView(this);
+                      t.setText(g[0]);
+                      t.setTextSize(20);
+                      t.setPadding(8, 32, 8, 8);
+                      root.addView(t);
+                      for (int i = 1; i < g.length; i++) {
+                          final String[] p = g[i].split("=");
+                          Button btn = new Button(this);
+                          btn.setText(p[0]);
+                          btn.setAllCaps(false);
+                          btn.setOnClickListener(v -> {
+                              v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                              kirim((int) Long.parseLong(p[1], 16));
+                          });
+                          root.addView(btn);
+                      }
+                  }
+                  ScrollView s = new ScrollView(this);
+                  s.addView(root);
+                  setContentView(s);
+              }
+
+              void kirim(int code) {
+                  ConsumerIrManager ir = (ConsumerIrManager) getSystemService(CONSUMER_IR_SERVICE);
+                  if (ir == null || !ir.hasIrEmitter()) {
+                      Toast.makeText(this, "IR blaster nggak ketemu", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  int[] d = new int[67];
+                  d[0] = 9000;
+                  d[1] = 4500;
+                  for (int i = 0; i < 32; i++) {
+                      d[2 + i * 2] = 560;
+                      d[3 + i * 2] = ((code >>> (31 - i)) & 1) == 1 ? 1690 : 560;
+                  }
+                  d[66] = 560;
+                  ir.transmit(38000, d);
+              }
+          }
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: RemoteKamar, path: app/build/outputs/apk/debug/app-debug.apk}
