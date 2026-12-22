@@ -15,39 +15,15 @@ jobs:
           gradle-version: '8.7'
       - name: Tulis kode & ikon
         run: |
+          set -euo pipefail
           mkdir -p app/src/main/java/com/remote/zuan
           mkdir -p app/src/main/res/drawable-nodpi
-          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/mipmap-mdpi
           mkdir -p app/src/main/res/mipmap-hdpi
           mkdir -p app/src/main/res/mipmap-xhdpi
           mkdir -p app/src/main/res/mipmap-xxhdpi
           mkdir -p app/src/main/res/mipmap-xxxhdpi
-
-          if [ -f icon_remote.png ]; then
-            cp icon_remote.png app/src/main/res/drawable-nodpi/icon_remote.png
-            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-              cp icon_remote.png "app/src/main/res/mipmap-${d}/icon_remote.png"
-            done
-
-            cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-            <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@android:color/black"/>
-              <foreground android:drawable="@mipmap/icon_remote"/>
-            </adaptive-icon>
-            EOF
-
-            cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
-            <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@android:color/black"/>
-              <foreground android:drawable="@mipmap/icon_remote"/>
-            </adaptive-icon>
-            EOF
-
-            ICON_ATTR='android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"'
-          else
-            ICON_ATTR=''
-          fi
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -68,17 +44,42 @@ jobs:
                   versionCode 1
                   versionName '1.0'
               }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
           }
           tasks.withType(JavaCompile).configureEach {
               options.encoding = 'UTF-8'
           }
           EOF
 
-          cat > app/src/main/AndroidManifest.xml <<EOF
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+            <color name="ic_bg">#000000</color>
+          </resources>
+          EOF
+
+          HAS_ICON=0
+          if [ -f icon_remote.png ]; then
+            HAS_ICON=1
+            cp icon_remote.png app/src/main/res/drawable-nodpi/icon_remote.png
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              cp icon_remote.png "app/src/main/res/mipmap-${d}/icon_remote.png"
+            done
+          fi
+
+          python3 - <<PY
+          from pathlib import Path
+
+          has_icon = ${HAS_ICON} == 1
+          icon_attrs = ""
+          if has_icon:
+              icon_attrs = '\\n      android:icon="@mipmap/icon_remote"\\n      android:roundIcon="@mipmap/icon_remote"'
+
+          manifest = f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.TRANSMIT_IR"/>
-            <application
-              ${ICON_ATTR}
+            <application{icon_attrs}
               android:label="IRemote"
               android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true">
@@ -89,12 +90,15 @@ jobs:
               </activity>
             </application>
           </manifest>
-          EOF
+          '''
+          Path("app/src/main/AndroidManifest.xml").write_text(manifest, encoding="utf-8")
+          PY
 
           cat > app/src/main/java/com/remote/zuan/MainActivity.java <<'EOF'
           package com.remote.zuan;
 
           import android.app.Activity;
+          import android.graphics.Color;
           import android.hardware.ConsumerIrManager;
           import android.os.Bundle;
           import android.view.Gravity;
@@ -128,7 +132,7 @@ jobs:
                           btn.setAllCaps(false);
                           btn.setOnClickListener(v -> {
                               v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                              kirim((int) Long.parseLong(p[1], 16));
+                              kirim(Integer.parseUnsignedInt(p[1], 16));
                           });
                           root.addView(btn);
                       }
@@ -138,7 +142,7 @@ jobs:
                   credit.setText("Authored by zuan-149 on github.com");
                   credit.setTextSize(12);
                   credit.setGravity(Gravity.CENTER);
-                  credit.setAlpha(0.7f);
+                  credit.setTextColor(Color.argb(179, 180, 180, 180));
                   credit.setPadding(8, 48, 8, 16);
                   root.addView(credit);
 
@@ -165,7 +169,7 @@ jobs:
               }
           }
           EOF
-      - run: gradle assembleDebug
+      - run: gradle assembleDebug --warning-mode=all
       - uses: actions/upload-artifact@v4
         with:
           name: IRemote
