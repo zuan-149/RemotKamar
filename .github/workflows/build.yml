@@ -134,6 +134,26 @@ jobs:
                               v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                               kirim(Integer.parseUnsignedInt(p[1], 16));
                           });
+                          if (p[0].equals("Lampu -") || p[0].equals("Lampu +")) {
+                              final Runnable ulang = new Runnable() {
+                                  public void run() {
+                                      kirim(Integer.parseUnsignedInt(p[1], 16));
+                                      btn.postDelayed(this, 200);
+                                  }
+                              };
+                              btn.setOnLongClickListener(v -> {
+                                  ulang.run();
+                                  return true;
+                              });
+                              btn.setOnTouchListener((v, e) -> {
+                                  int a = e.getAction();
+                                  if (a == android.view.MotionEvent.ACTION_UP
+                                          || a == android.view.MotionEvent.ACTION_CANCEL) {
+                                      btn.removeCallbacks(ulang);
+                                  }
+                                  return false;
+                              });
+                          }
                           root.addView(btn);
                       }
                   }
