@@ -107,8 +107,8 @@ jobs:
 
           public class MainActivity extends Activity {
               static final String[][] GRUP = {
-                  {"Kipas", "Kipas ON/OFF=00FF18E7", "Kipas (pelan)=20DF10EF", "Kipas (sedang)=00FF38C7", "Kipas (kencang)=00FF5AA5"},
                   {"Lampu", "Lampu ON/OFF=00FF629D", "Lampu (mode)=00FF02FD", "Lampu tidur=00FFE21D", "Lampu -=00FFE01F", "Lampu +=00FF906F"},
+                  {"Kipas", "Kipas ON/OFF=00FF18E7", "Kipas (pelan)=20DF10EF", "Kipas (sedang)=00FF38C7", "Kipas (kencang)=00FF5AA5"},                 
                   {"Lainnya", "Temperatur=00FF6897", "Device OFF=00FFA25D"}
               };
 
